@@ -1,22 +1,28 @@
-# Enabling On Demand (Samsung One UI / Rootless)
+# Enabling On Demand
 
-Previously, On Demand (online) music recognition required root or a Magisk overlay on OEM firmware such as Samsung One UI, because `config_defaultMusicRecognitionService` does not point to the Google App on those devices.
+On firmware that does not point `config_defaultMusicRecognitionService` at the Google App (such as Samsung One UI), On Demand (online) music recognition **requires root or a Magisk overlay**.
 
-## What changed
+## Why Shizuku shell (non-root) cannot run On Demand
 
-In commit [`8839094`](https://github.com/Rayrsn/AmbientMusic-OneUI-LiveNotifications/commit/8839094):
+An earlier attempt (`8839094`) tried binding directly to Google App's `SoundSearchService` from the Shizuku shell (`uid=2000`) and was reverted (`99e90e3`). On Android, `ActivityManager` rejects that bind with:
 
-- **Direct connection via Shizuku shell:** When `config_defaultMusicRecognitionService` is not set to the Google App, Ambient Music Mod now connects directly to the Google App's recognition service on Android 12+ using the Shizuku shell's `MANAGE_MUSIC_RECOGNITION` and `CAPTURE_AUDIO_HOTWORD` privileges — **no root or Magisk overlay required**.
-- **Best-effort microphone attribution for shell:** Because the shell UID does not hold `MANAGE_APP_OPS_MODES`, `RECORD_AUDIO` proxy AppOps attribution in `RootMusicRecognitionManager` is now best-effort when running as Shizuku shell (while keeping strict enforcement when running as root), preventing capture from being aborted.
+```
+Permission Denial: Accessing service com.google.android.googlequicksearchbox/com.google.android.apps.search.soundsearch.service.SoundSearchService
+  from pid=..., uid=2000 that is not exported from uid ...
+```
+
+`SoundSearchService` is gated by `android.permission.BIND_MUSIC_RECOGNITION_SERVICE`, which is only available to `system_server` (via `config_defaultMusicRecognitionService`) or root (`uid=0`).
 
 ## Requirements
 
 - Android 12 or above
 - ARMv8 (64-bit) CPU
-- **Shizuku** running (not required on devices whose firmware already sets the system recognition service to the Google App, such as Pixels)
-- A compatible `.sa` bundle build of the Google App installed (with `sound_search_fingerprinter_split`)
+- Either:
+  - Firmware where `config_defaultMusicRecognitionService` already points to the Google App (for example Pixels), **or**
+  - **Root** / a Magisk overlay setting `config_defaultMusicRecognitionService`
+- A compatible **`.sa`** bundle build of the Google App (`com.google.android.googlequicksearchbox`) containing `sound_search_fingerprinter_split` (note: the old `.29` suffix in older docs is outdated)
 
 ## Upstream documentation
 
-For general On Demand setup background, see the upstream wiki page:
+For general On Demand setup instructions, see the upstream wiki page:
 [KieronQuinn/AmbientMusicMod — Enabling On Demand](https://github.com/KieronQuinn/AmbientMusicMod/wiki/Enabling-On-Demand)
